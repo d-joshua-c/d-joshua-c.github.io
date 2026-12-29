@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What should a coding agent remember? · Junhao Hua</title>
+<meta name="description" content="How I share rules across five coding tools and decide when an agent may edit my notes.">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+main{max-width:760px;margin:clamp(40px,7vw,90px) auto}
+h1{font-size:clamp(44px,6.1vw,78px);margin-bottom:26px}
+h2{font:normal clamp(30px,4vw,40px)/1.15 Georgia,serif;letter-spacing:-.035em;margin:52px 0 20px}
+main p{margin:16px 0;line-height:1.72}
+.lead{font:23px/1.5 Georgia,serif}
+figure{margin:32px 0;padding:clamp(18px,4vw,34px);background:var(--ink);color:var(--paper)}
+figure .label{color:#f3b59c}
+blockquote{margin:20px 0;font:italic 28px/1.3 Georgia,serif}
+button{background:none;color:inherit;border:1px solid #aab6a9;padding:10px 14px;cursor:pointer;font:600 15px system-ui;margin:0 6px 8px 0}
+button[aria-pressed=true]{color:var(--ink);background:var(--paper)}
+button:focus-visible{outline:3px solid #efa37c;outline-offset:3px}
+figcaption{margin-top:12px;line-height:1.55}
+pre{padding:20px;overflow:auto;background:#e8e4d7;font:14px/1.7 ui-monospace,monospace}
+code{font-size:.93em;overflow-wrap:anywhere}
+footer{flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><a class="mark" href="../../index.html" aria-label="Junhao Hua home">JH</a><nav><a href="../../index.html#projects">Projects</a><a href="https://github.com/d-joshua-c/agents-dotfile">Source code ↗</a></nav></header>
+<main>
+<p class="label">Engineering notes / agents-dotfile · 2026</p>
+<h1>What should a coding agent remember?</h1>
+<p class="lead">I use five coding tools. I want all five to know how I run Python. I want each of them to think twice before writing in my notebook.</p>
+<p>Suppose I’m studying statistics and I have a question about a regression model. I can write it in a Markdown note, or I can quote it in a chat. The words are identical. Where I put them changes what I want the agent to do.</p>
+<figure>
+<div class="label">Try the rule · illustrative example</div>
+<blockquote>“Why did the coefficient change when I added a variable?”</blockquote>
+<div role="group" aria-label="Where did the question appear?">
+<button type="button" aria-pressed="true" data-result="Answer in place. Keep my original question and insert a separate answer below it so I can revisit both when I study.">Written in my note</button>
+<button type="button" aria-pressed="false" data-result="Reply in chat. Quoting the question gives the agent something to discuss, but leaves my notebook untouched.">Quoted in chat</button>
+</div>
+<figcaption aria-live="polite">Answer in place. Keep my original question and insert a separate answer below it so I can revisit both when I study.</figcaption>
+</figure>
+<p>That distinction lives in a skill I wrote for answering questions in notes. It tells the agent to check where the question came from before editing. The example above shows the intended behavior. It runs locally in the browser and never opens a file.</p>
+<h2>Who decides what goes into context?</h2>
+<p>I expect several model providers to coexist for a long time. I like different models for different tasks, and I use T3 Code to work with multiple coding agents. Switching tools made me ask which parts of my setup I wanted to carry with me.</p>
+<p>I landed on three categories. The dividing line is who decides when an instruction applies.</p>
+<p><strong>I set rules in advance.</strong> I use <code>uv</code> to run Python. That preference belongs in the default instructions because it applies even to a tiny, one-off script.</p>
+<p><strong>The agent selects a skill.</strong> The conventions for answering questions in my notes take several paragraphs. I only want the agent to consult them when the task fits. That saves space, but introduces a failure mode. A model can misread a quotation as an invitation to edit. The skill spells out that negative case.</p>
+<p><strong>I start a task.</strong> Sometimes I want to turn a chapter into a short workshop with examples and exercises. I want to choose the learning objective and decide when to revise it. Opening a textbook shouldn’t launch that process on its own.</p>
+<h2>Five tools, one change</h2>
+<p>The useful unit of reuse turned out to be a fragment of text. I keep coding conventions, formatting preferences and machine details in separate files. A small Python program reads a TOML recipe and assembles a rules file for each tool. Here’s a simplified pair of recipes.</p>
+<pre><code>[groups]
+common = ["coding.md", "@machine"]
+
+[targets.codex]
+fragments = ["@common"]
+
+[targets.pi]
+fragments = ["@common", "pi.md"]</code></pre>
+<p>When I change the Python convention, I edit one fragment. When I change how Pi should use a particular tool, the other four agents have no reason to see it. I share skills through relative symbolic links so I can revise the original in one place.</p>
+<p>I prefer a small command-line program for repeatable operations. A skill can explain when to call it and what to do with the result. If I change models, I can still run the command myself.</p>
+<h2>What I can actually verify</h2>
+<p>I ran the read-only check against the five generated files. It rebuilds the expected text in memory and prints a line-by-line diff if a file has drifted.</p>
+<p><a class="cta" href="https://github.com/d-joshua-c/agents-dotfile">Try the public edition on GitHub ↗</a></p><pre><code>$ uv run context/rules/build.py
+$ uv run context/rules/build.py --check
+claude-code: up to date
+codex: up to date
+opencode: up to date
+pi: up to date
+antigravity: up to date</code></pre>
+<p>All five matched. That tells me which instructions I put on disk. Whether the agents follow them is a separate question.</p>
+<p>My next test would use two disposable notebooks with the same sentence from the opening example. In one trial I’d ask the agent to resolve questions written in the note. In the other I’d quote the sentence in chat. I’d inspect the file changes first. Even a perfect explanation of regression would fail the second trial if it changed the notebook.</p>
+</main>
+<footer><span>Junhao Hua · Engineering notes</span><a href="../../index.html#projects">← All projects</a></footer>
+<script>
+const choices = document.querySelectorAll('button[data-result]');
+for (const choice of choices) choice.addEventListener('click', () => {
+  for (const item of choices) item.setAttribute('aria-pressed', String(item === choice));
+  document.querySelector('figcaption').textContent = choice.dataset.result;
+});
+</script>
+</body></html>
